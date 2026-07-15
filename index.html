@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>RAP LIFE — Симулятор Жизни Репера</title>
+<style>
+:root{
+  --accent:#ff3b5c;
+  --accent2:#ffb703;
+  --bg:#0b0b12;
+  --bg2:#14141f;
+  --card:#191926;
+  --card2:#1f1f30;
+  --text:#f2f2f7;
+  --muted:#9a9ab0;
+  --good:#3ddc84;
+  --bad:#ff4d5e;
+  --radius:16px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation;}
+html,body{
+  margin:0; padding:0; height:100%;
+  background:var(--bg); color:var(--text);
+  font-family:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  overflow-x:hidden;
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+body::-webkit-scrollbar, div::-webkit-scrollbar{ width:0; height:0; background:transparent; }
+*::-webkit-scrollbar{ width:0; height:0; background:transparent; }
+button{font-family:inherit;}
+img,svg{-webkit-user-drag:none; user-select:none;}
+.hidden{display:none !important;}
+a{color:var(--accent);}
+
+/* ---------- layout basics ---------- */
+#app{position:relative; min-height:100vh; width:100%; overflow:hidden;}
+.screen{min-height:100vh; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; position:relative;}
+.bg-noise{position:fixed; inset:0; pointer-events:none; opacity:.05; z-index:0;
+  background-image:radial-gradient(circle at 20% 20%, #fff 0, transparent 1px), radial-gradient(circle at 70% 60%, #fff 0, transparent 1px);
+  background-size:60px 60px;}
+
+.brand{font-size:44px; font-weight:900; letter-spacing:2px; text-align:center; margin-bottom:6px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:0 0 40px rgba(255,59,92,.25);}
+.brand-sub{color:var(--muted); text-align:center; margin-bottom:36px; font-size:14px; letter-spacing:1px;}
+
+.panel{background:var(--card); border-radius:var(--radius); padding:24px; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.06); position:relative; z-index:1;}
+.field-label{font-size:13px; color:var(--muted); margin-bottom:8px; display:block; text-transform:uppercase; letter-spacing:1px;}
+input[type=text]{width:100%; padding:14px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:var(--bg2); color:var(--text); font-size:16px; outline:none;}
+input[type=text]:focus{border-color:var(--accent);}
+.btn{
+  border:none; cursor:pointer; border-radius:14px; padding:15px 20px; font-size:15px; font-weight:700;
+  background:linear-gradient(135deg,var(--accent),#c81846); color:#fff; width:100%; margin-top:16px;
+  transition:transform .12s ease, box-shadow .12s ease; box-shadow:0 8px 20px rgba(255,59,92,.25);
+}
+.btn:active{transform:scale(.97);}
+.btn.secondary{background:var(--card2); box-shadow:none; color:var(--text); border:1px solid rgba(255,255,255,.1);}
+.btn.ghost{background:transparent; box-shadow:none; border:1px solid rgba(255,255,255,.15); color:var(--muted);}
+.btn:disabled{opacity:.4; cursor:not-allowed; transform:none;}
+.btn-row{display:flex; gap:10px;}
+.btn-row .btn{margin-top:16px;}
+
+.grid-choice{display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:520px;}
+.choice-card{
+  background:var(--card); border:2px solid rgba(255,255,255,.06); border-radius:var(--radius);
+  padding:18px; cursor:pointer; text-align:left; transition:.15s ease; position:relative; overflow:hidden;
+}
+.choice-card:active{transform:scale(.97);}
+.choice-card.wide{grid-column:1/-1;}
+.choice-card .flag{font-size:34px; display:block; margin-bottom:8px;}
+.choice-card h3{margin:0 0 4px 0; font-size:17px;}
+.choice-card p{margin:0; font-size:12.5px; color:var(--muted); line-height:1.4;}
+.choice-card .badges{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;}
+.badge{font-size:10.5px; padding:3px 8px; border-radius:20px; background:rgba(255,255,255,.08); color:var(--muted); font-weight:600; letter-spacing:.3px;}
+.badge.risk{color:var(--bad); background:rgba(255,77,94,.12);}
+.badge.pay{color:var(--good); background:rgba(61,220,132,.12);}
+
+.top-nav-mini{display:flex; align-items:center; gap:10px; width:100%; max-width:520px; margin-bottom:18px;}
+.top-nav-mini button{background:none; border:none; color:var(--muted); font-size:14px; cursor:pointer; display:flex; align-items:center; gap:4px;}
+
+/* ---------- in-game screen ---------- */
+#screen-game{padding:0; align-items:stretch; justify-content:flex-start; min-height:100vh;}
+.statbar{
+  position:sticky; top:0; z-index:20; display:flex; gap:10px; padding:10px 12px; background:rgba(11,11,18,.92);
+  backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,.06); overflow-x:auto; scrollbar-width:none;
+}
+.statbar::-webkit-scrollbar{display:none;}
+.stat-chip{display:flex; align-items:center; gap:6px; background:var(--card); padding:7px 12px; border-radius:20px; font-size:12.5px; white-space:nowrap; font-weight:700; border:1px solid rgba(255,255,255,.05);}
+.stat-chip .ic{font-size:14px;}
+.stat-chip.energy .bar-mini,.stat-chip.health .bar-mini{width:36px; height:5px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; margin-left:2px;}
+.stat-chip .bar-mini i{display:block; height:100%; background:var(--good);}
+.stat-chip.health .bar-mini i{background:var(--bad);}
+
+.game-content{flex:1; padding:16px 14px 100px 14px; max-width:640px; margin:0 auto; width:100%;}
+.section-title{font-size:20px; font-weight:800; margin:4px 0 14px 0; display:flex; align-items:center; gap:8px;}
+.card{background:var(--card); border-radius:var(--radius); padding:18px; margin-bottom:14px; border:1px solid rgba(255,255,255,.05);}
+.card h4{margin:0 0 6px 0; font-size:15px;}
+.card p{margin:0; color:var(--muted); font-size:13px; line-height:1.5;}
+.xp-wrap{margin-top:10px;}
+.xp-bar-outer{height:10px; background:rgba(255,255,255,.08); border-radius:6px; overflow:hidden;}
+.xp-bar-inner{height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); width:0%; transition:width .5s ease;}
+
+.track-item{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.track-item:last-child{border-bottom:none;}
+.track-item .qbar{width:70px; height:6px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; margin-top:4px;}
+.track-item .qbar i{display:block; height:100%; background:var(--accent2);}
+.track-item small{color:var(--muted); font-size:11px;}
+
+.venue-card, .npc-card{display:flex; justify-content:space-between; align-items:center; gap:10px;}
+.venue-card .info h4, .npc-card .info h4{margin:0 0 4px 0;}
+.venue-card .info p, .npc-card .info p{margin:0; font-size:12px; color:var(--muted);}
+.mini-btn{background:var(--accent); border:none; color:#fff; font-weight:700; padding:10px 16px; border-radius:12px; font-size:13px; cursor:pointer; white-space:nowrap;}
+.mini-btn:disabled{background:#3a3a48; color:var(--muted); cursor:not-allowed;}
+.mini-btn.alt{background:var(--card2); border:1px solid rgba(255,255,255,.1);}
+
+.shop-row{display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.shop-row:last-child{border-bottom:none;}
+.pt-badge{background:var(--accent2); color:#1a1a1a; font-weight:800; padding:2px 9px; border-radius:10px; font-size:12px;}
+
+.news-item{display:flex; gap:10px; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+.news-item .ic{font-size:20px;}
+.news-item .txt{font-size:13.5px; line-height:1.5;}
+.news-item .day{color:var(--muted); font-size:11px; margin-top:2px;}
+
+.bottom-nav{
+  position:fixed; bottom:0; left:0; right:0; z-index:30; display:flex; background:rgba(15,15,22,.96); backdrop-filter:blur(12px);
+  border-top:1px solid rgba(255,255,255,.07); padding:6px 4px calc(6px + env(safe-area-inset-bottom)) 4px;
+}
+.nav-btn{flex:1; background:none; border:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10.5px; padding:8px 2px; cursor:pointer; border-radius:12px; font-weight:600;}
+.nav-btn .ic{font-size:19px;}
+.nav-btn.active{color:var(--accent);}
+
+/* ---------- modal / overlay ---------- */
+#overlay{position:fixed; inset:0; background:rgba(5,5,9,.82); z-index:100; display:flex; align-items:flex-end; justify-content:center; backdrop-filter:blur(4px);}
+#overlay.hidden{display:none;}
+#modalBox{background:var(--bg2); width:100%; max-width:520px; border-radius:24px 24px 0 0; padding:22px 18px calc(22px + env(safe-area-inset-bottom)) 18px; max-height:88vh; overflow-y:auto; animation:slideUp .25s ease;}
+@media(min-width:640px){ #overlay{align-items:center;} #modalBox{border-radius:24px; max-height:80vh;} }
+@keyframes slideUp{from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+.modal-title{font-size:18px; font-weight:800; margin-bottom:14px;}
+.theme-list{display:flex; flex-direction:column; gap:8px; margin-bottom:14px;}
+.theme-opt{background:var(--card); border:2px solid transparent; padding:13px 14px; border-radius:12px; cursor:pointer; font-size:14px;}
+.theme-opt.selected{border-color:var(--accent); background:rgba(255,59,92,.1);}
+.toggle-row{display:flex; align-items:center; justify-content:space-between; background:var(--card); padding:14px; border-radius:12px; margin-bottom:14px;}
+.toggle-row p{margin:0; font-size:12px; color:var(--muted); max-width:78%;}
+.switch{width:46px; height:26px; border-radius:20px; background:#333; position:relative; cursor:pointer; flex-shrink:0;}
+.switch i{position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s;}
+.switch.on{background:var(--accent);}
+.switch.on i{left:23px;}
+
+/* recording */
+.record-wrap{display:flex; flex-direction:column; align-items:center; padding:20px 0;}
+.mic-glow{width:88px; height:88px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:38px;
+  background:radial-gradient(circle,var(--accent) 0%, rgba(255,59,92,.15) 70%); animation:micPulse 1.1s ease-in-out infinite; margin-bottom:18px;}
+@keyframes micPulse{0%,100%{transform:scale(1); box-shadow:0 0 0 0 rgba(255,59,92,.4);} 50%{transform:scale(1.08); box-shadow:0 0 0 18px rgba(255,59,92,0);}}
+.eq-bars{display:flex; gap:5px; height:60px; align-items:flex-end; margin-bottom:18px;}
+.eq-bars div{width:7px; border-radius:3px; background:var(--accent); animation:eqPulse .8s ease-in-out infinite;}
+@keyframes eqPulse{0%,100%{height:15%;} 50%{height:100%;}}
+.rec-status{color:var(--muted); font-size:13px; margin-bottom:12px; min-height:18px; text-align:center;}
+.prog-outer{width:100%; height:9px; background:rgba(255,255,255,.08); border-radius:6px; overflow:hidden;}
+.prog-inner{height:100%; width:0%; background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width 2.6s linear;}
+
+/* minigame */
+.aim-wrap{padding:8px 0 4px 0;}
+.aim-round{text-align:center; color:var(--muted); font-size:13px; margin-bottom:10px;}
+.aim-track{position:relative; height:16px; background:var(--card); border-radius:10px; margin:14px 0 22px 0;}
+.aim-zone{position:absolute; top:-5px; bottom:-5px; background:var(--accent); opacity:.3; border-radius:10px;}
+.aim-marker{position:absolute; top:-9px; width:6px; height:34px; background:#fff; border-radius:3px; box-shadow:0 0 10px rgba(255,255,255,.6);}
+.aim-feedback{text-align:center; font-weight:800; font-size:15px; min-height:22px; margin-bottom:6px;}
+
+.result-stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0;}
+.result-stat{background:var(--card); border-radius:12px; padding:12px; text-align:center;}
+.result-stat b{display:block; font-size:18px; color:var(--accent2);}
+.result-stat span{font-size:11px; color:var(--muted);}
+
+/* game over */
+#screen-gameover{background:radial-gradient(circle at 50% 0%, #2a0a12, var(--bg));}
+.go-title{font-size:38px; font-weight:900; color:var(--bad); margin-bottom:8px; text-align:center;}
+.go-sub{color:var(--muted); text-align:center; margin-bottom:26px;}
+
+::selection{background:var(--accent); color:#fff;}
+@media(max-width:380px){ .brand{font-size:36px;} .grid-choice{grid-template-columns:1fr;} }
+</style>
+</head>
+<body data-style="">
+<div class="bg-noise"></div>
+<div id="app">
+
+  <!-- ===================== SCREEN: NAME ===================== -->
+  <div class="screen" id="screen-name">
+    <div class="brand">RAP LIFE</div>
+    <div class="brand-sub">СИМУЛЯТОР ЖИЗНИ РЕПЕРА</div>
+    <div class="panel">
+      <span class="field-label">Как тебя зовут на сцене?</span>
+      <input type="text" id="nameInput" placeholder="Например: MC Shadow" maxlength="20">
+      <button class="btn" onclick="startFromName()">Начать путь ▸</button>
+    </div>
+  </div>
+
+  <!-- ===================== SCREEN: COUNTRY ===================== -->
+  <div class="screen hidden" id="screen-country">
+    <div class="top-nav-mini"><button onclick="showScreen('screen-name')">← Назад</button></div>
+    <div class="brand" style="font-size:28px;">Где ты родился?</div>
+    <div class="brand-sub">Каждая страна — свой путь и своя сцена</div>
+    <div class="grid-choice" id="countryGrid"></div>
+  </div>
+
+  <!-- ===================== SCREEN: STYLE ===================== -->
+  <div class="screen hidden" id="screen-style">
+    <div class="top-nav-mini"><button onclick="showScreen('screen-country')">← Назад</button></div>
+    <div class="brand" style="font-size:28px;">Выбери свой стиль</div>
+    <div class="brand-sub">Это определит твой путь наверх</div>
+    <div class="grid-choice" id="styleGrid"></div>
+  </div>
+
+  <!-- ===================== SCREEN: GAME ===================== -->
+  <div class="screen hidden" id="screen-game">
+    <div class="statbar" id="statbar"></div>
+    <div class="game-content" id="gameContent"></div>
+    <div class="bottom-nav" id="bottomNav">
+      <button class="nav-btn" data-tab="studio" onclick="switchTab('studio')"><span class="ic">🎙️</span>Студия</button>
+      <button class="nav-btn" data-tab="concerts" onclick="switchTab('concerts')"><span class="ic">🎤</span>Концерты</button>
+      <button class="nav-btn" data-tab="collabs" onclick="switchTab('collabs')"><span class="ic">🤝</span>Коллабы</button>
+      <button class="nav-btn" data-tab="shop" onclick="switchTab('shop')"><span class="ic">⚡</span>Прокачка</button>
+      <button class="nav-btn" data-tab="news" onclick="switchTab('news')"><span class="ic">📰</span>Новости</button>
+      <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ic">👤</span>Профиль</button>
+    </div>
+  </div>
+
+  <!-- ===================== SCREEN: GAME OVER ===================== -->
+  <div class="screen hidden" id="screen-gameover">
+    <div class="go-title">💀 КОНЕЦ ИСТОРИИ</div>
+    <div class="go-sub" id="goText">Улица забрала ещё одну легенду...</div>
+    <div class="panel" id="goStats"></div>
+    <button class="btn" style="max-width:440px;" onclick="restartGame()">Начать новую жизнь</button>
+  </div>
+
+</div>
+
+<div id="overlay" class="hidden">
+  <div id="modalBox"></div>
+</div>
+
+<script>
+/* ============================================================
+   RAP LIFE — SIMULATOR ENGINE
+============================================================ */
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const rand = (a,b) => Math.random()*(b-a)+a;
+const randInt = (a,b) => Math.floor(rand(a,b+1));
+const choice = arr => arr[randInt(0, arr.length-1)];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const fmt = n => Math.round(n).toLocaleString('ru-RU');
+
+/* ---------- static data ---------- */
+const CURRENCY = { usa:'$', uk:'£', russia:'₽', korea:'₩' };
+
+const COUNTRIES = {
+  usa:{ name:'США', flag:'🇺🇸',
+    styles:{
+      street:{ name:'Уличный реализм', desc:'Реп про кварталы, банды и суровую правду улиц. Быстрый рост славы, но высокий риск для жизни.', accent:'#ff3b5c', accent2:'#ffb703', risky:true, risk:1.4, payout:1.2, xp:1.0 },
+      art:{ name:'Арт-саунд', desc:'Экспериментальный продакшн, смелые образы, дорогая студия. Долгий путь наверх — зато без границ.', accent:'#8b5cf6', accent2:'#c084fc', risky:false, risk:0.25, payout:1.4, xp:0.8 },
+      trap:{ name:'Трэп-волна', desc:'Модные биты и лёгкий вход в индустрию. Стабильный, предсказуемый прогресс.', accent:'#f4a261', accent2:'#ffd166', risky:false, risk:0.5, payout:1.0, xp:1.15 },
+    }},
+  russia:{ name:'Россия', flag:'🇷🇺',
+    styles:{
+      classic:{ name:'Классический реп', desc:'Панчлайны, баттлы, уважение улиц. Надёжный и предсказуемый путь наверх.', accent:'#2a9d8f', accent2:'#8ecae6', risky:false, risk:0.4, payout:1.0, xp:1.0 },
+      sk:{ name:'SoundCloud-реп', desc:'Мрачный саунд, автотюн, эстетика бунта. Качается тяжелее всех, но даёт лучший выхлоп фанатов.', accent:'#39ff88', accent2:'#111', risky:true, risk:1.25, payout:1.55, xp:0.72 },
+      pop:{ name:'Поп-рэп', desc:'Лёгкие хуки, теле-эфиры, широкая аудитория без лишнего риска.', accent:'#ff6fae', accent2:'#ffd6ec', risky:false, risk:0.15, payout:0.9, xp:1.25 },
+    }},
+  korea:{ name:'Корея', flag:'🇰🇷',
+    styles:{
+      kpop:{ name:'K-pop идол', desc:'Хореография, агентство, визуал. Огромные фан-клубы, но жёсткий контроль сверху.', accent:'#ff9fd6', accent2:'#7dd3fc', risky:false, risk:0.1, payout:1.3, xp:0.9 },
+      khiphop:{ name:'K-Hip-Hop андеграунд', desc:'Настоящий флоу, независимые лейблы, уважение среди своих.', accent:'#4cc9f0', accent2:'#90e0ef', risky:false, risk:0.35, payout:1.05, xp:1.0 },
+    }},
+  uk:{ name:'Великобритания', flag:'🇬🇧',
+    styles:{
+      grime:{ name:'Grime', desc:'Быстрый флоу, MC-баттлы, пиратское радио. Классика уличной сцены Лондона.', accent:'#ffb703', accent2:'#fb8500', risky:false, risk:0.45, payout:1.0, xp:1.0 },
+      drill:{ name:'UK Drill', desc:'Тяжёлые биты и дворовые истории. Высокая конкуренция и высокий риск.', accent:'#adb5bd', accent2:'#495057', risky:true, risk:1.15, payout:1.25, xp:0.9 },
+    }},
+};
+
+const THEMES = ['Про район и друзей','Про деньги и успех','Про любовь и расставание','Про боль и потери','Про мечты и цели','Провокация и вызов системе'];
+
+const VENUES = [
+  { id:'yard',    name:'Дворовый баттл',     fansReq:0,      energy:15, moneyMin:20,    moneyMax:80,    fansMin:5,     fansMax:20 },
+  { id:'club1',   name:'Маленький клуб',     fansReq:50,     energy:20, moneyMin:80,    moneyMax:220,   fansMin:20,    fansMax:70 },
+  { id:'club2',   name:'Клуб покрупнее',     fansReq:300,    energy:30, moneyMin:260,   moneyMax:650,   fansMin:70,    fansMax:200 },
+  { id:'hall',    name:'Городская площадка', fansReq:1500,   energy:40, moneyMin:900,   moneyMax:2200,  fansMin:220,   fansMax:650 },
+  { id:'arena',   name:'Арена',              fansReq:8000,   energy:55, moneyMin:3200,  moneyMax:8500,  fansMin:900,   fansMax:2600 },
+  { id:'stadium', name:'Стадион',            fansReq:40000,  energy:70, moneyMin:13000, moneyMax:32000, fansMin:3200,  fansMax:9500 },
+  { id:'tour',    name:'Мировой тур',        fansReq:150000, energy:90, moneyMin:55000, moneyMax:160000,fansMin:11000, fansMax:32000 },
+];
+
+const STUDIOS = [
+  { id:'home',  name:'Домашняя студия',            cost:0,     bonus:0 },
+  { id:'pro',   name:'Профессиональная студия',    cost:2500,  bonus:8 },
+  { id:'top',   name:'Топовая студия + продюсер',  cost:12000, bonus:16 },
+  { id:'world', name:'Мировая студия',             cost:60000, bonus:26 },
+];
+
+const NPC_POOL = {
+  usa:     ['Lil Static','Yung Ferra','Big Kosmo','DJ Ashline','Nova Reign'],
+  russia:  ['ГУСЬ','ХОЛОДА','МЕЛОМАН','ТЁМА ФЛОУ','ЗИМА'],
+  korea:   ['J-HANE','MINSY','DAEBAK','YURI K','SUNN'],
+  uk:      ['MC Fenix','Lady Static','Grim Tale','Skitz','Nova B'],
+};
+
+const NEWS_POOL = [
+  { country:'any', style:'any', chance:.16, icon:'🎉', text:s=>`Фанаты создали огромный чат в честь ${s.name} — движение набирает обороты.` },
+  { country:'any', style:'any', chance:.14, icon:'📻', text:s=>'Трек попал в плейлист крупного паблика — прослушивания растут!' },
+  { country:'any', style:'any', chance:.12, icon:'😤', text:s=>'Под новым клипом волна хейта в комментариях. Но шума стало только больше.' },
+  { country:'any', style:'any', chance:.1,  icon:'🎙️', text:s=>'Крупное издание запросило интервью для разворота.' },
+  { country:'any', style:'any', chance:.12, icon:'📱', text:s=>'Кто-то использовал трек в вирусном видео — охваты взлетели.' },
+
+  { country:'usa', style:'street', chance:.14, icon:'🏙️', text:s=>'Соседний район недоволен строчками в новом треке — назревает движуха.' },
+  { country:'usa', style:'street', chance:.1,  icon:'🚗', text:s=>'Тебя заметили на дорогой тачке — слухи о деньгах разлетелись по кварталу.' },
+  { country:'usa', style:'street', chance:.1,  icon:'📻', text:s=>'Местная радиостанция взяла трек в ротацию.' },
+  { country:'usa', style:'art',    chance:.12, icon:'🖼️', text:s=>'Модный журнал назвал звук "будущим индустрии".' },
+  { country:'usa', style:'art',    chance:.1,  icon:'🎧', text:s=>'Продюсер с именем предложил студийное время.' },
+  { country:'usa', style:'trap',   chance:.12, icon:'🔥', text:s=>'Бит стал вирусным сэмплом — его тащат другие артисты.' },
+
+  { country:'russia', style:'classic', chance:.12, icon:'⚔️', text:s=>'На баттле тебя вызвали на дуэль панчлайнов.' },
+  { country:'russia', style:'classic', chance:.1,  icon:'👴', text:s=>'Ветеран рэп-игры одобрил трек в сторис — уважение растёт.' },
+  { country:'russia', style:'sk', once:true, minLevel:2, chance:1, id:'sk_friend_news', icon:'⚠️', text:s=>'Друг пишет тебе: "Слышал?! ГУСЯ из соседнего двора повязали менты после трека... будь осторожен, брат."', effect:s=>{ s.risk+=10; } },
+  { country:'russia', style:'sk', chance:.12, icon:'🖤', text:s=>'Комментаторы называют звук "токсичным" — но это только разгоняет хайп.' },
+  { country:'russia', style:'sk', chance:.1,  icon:'🕯️', text:s=>'Тебя позвали на подпольный квартирник СК-сцены.' },
+  { country:'russia', style:'pop', chance:.12, icon:'📺', text:s=>'Федеральный канал предложил спеть на новогоднем эфире.' },
+  { country:'russia', style:'pop', chance:.1,  icon:'😂', text:s=>'Хук из трека превратился в мем — его крутят все соцсети.' },
+
+  { country:'korea', style:'kpop', chance:.14, icon:'💃', text:s=>'Агентство назначило новую хореографию для камбэка.' },
+  { country:'korea', style:'kpop', chance:.1,  icon:'🎂', text:s=>'Фан-клуб организовал масштабный проект поддержки к твоему дню рождения.' },
+  { country:'korea', style:'kpop', chance:.08, icon:'📸', text:s=>'Спорное фото попало в прессу — агентству пришлось делать заявление.' },
+  { country:'korea', style:'khiphop', chance:.12, icon:'🎤', text:s=>'Андеграундная сцена позвала тебя на сайфер.' },
+  { country:'korea', style:'khiphop', chance:.1,  icon:'💽', text:s=>'Известный битмейкер закинул трек в личку.' },
+
+  { country:'uk', style:'grime', chance:.12, icon:'📻', text:s=>'Пиратское радио позвало на эксклюзивный сет.' },
+  { country:'uk', style:'grime', chance:.1,  icon:'🎤', text:s=>'На MC-баттле тебя освистали — но потом зауважали за стойкость.' },
+  { country:'uk', style:'drill', chance:.12, icon:'📍', text:s=>'Ребята с соседнего индекса упомянули тебя в треке. Не к добру.' },
+  { country:'uk', style:'drill', chance:.1,  icon:'👮', text:s=>'Полиция начала мониторить твои клипы на YouTube.' },
+];
+
+const MILESTONES = [
+  { id:'first_track', check:s=>s.tracks.length>=1, icon:'🎵', text:s=>'Твой первый трек вышел в свет. Начало положено!' },
+  { id:'first_concert', check:s=>s.concertsPlayed>=1, icon:'🎤', text:s=>'Первый концерт отыгран — сцена затягивает!' },
+  { id:'level5', check:s=>s.level>=5, icon:'⭐', text:s=>'Ты набрался опыта — тебя начинают узнавать за пределами района.' },
+  { id:'level10', check:s=>s.level>=10, icon:'🌟', text:s=>'Ты стал заметной фигурой сцены.' },
+  { id:'fans1k', check:s=>s.fans>=1000, icon:'📈', text:s=>'Аудитория перевалила за тысячу слушателей!' },
+  { id:'fans10k', check:s=>s.fans>=10000, icon:'🔥', text:s=>'Ты популярен — крупные медиа пишут о тебе.' },
+  { id:'fans100k', check:s=>s.fans>=100000, icon:'👑', text:s=>'Ты настоящая звезда индустрии!' },
+];
+
+/* ---------- state ---------- */
+let state = null;
+let currentTab = 'studio';
+let aimLoop = null;
+
+function freshState(){
+  return {
+    name:'MC', country:null, style:null,
+    level:1, xp:0,
+    money:500, fans:0, respect:0,
+    flow:1, charisma:1, business:1, points:0,
+    energy:100, maxEnergy:100, health:100,
+    risk:0, day:1,
+    studioLevel:0,
+    tracks:[], newsLog:[], milestonesDone:[], newsShown:[],
+    concertsPlayed:0, dead:false, deathReason:'',
+    currentTab:'studio',
+  };
+}
+
+function save(){ try{ localStorage.setItem('rapLifeSim', JSON.stringify(state)); }catch(e){} }
+function load(){ try{ const raw=localStorage.getItem('rapLifeSim'); if(raw) return JSON.parse(raw); }catch(e){} return null; }
+
+/* ---------- xp/level ---------- */
+function xpNeed(level){ return Math.floor(100*Math.pow(level,1.28)); }
+function addXp(amount){
+  state.xp += Math.round(amount);
+  let leveled=false;
+  while(state.xp >= xpNeed(state.level)){
+    state.xp -= xpNeed(state.level);
+    state.level++;
+    state.points++;
+    state.maxEnergy = Math.min(160, state.maxEnergy+2);
+    leveled=true;
+  }
+  return leveled;
+}
+
+/* ---------- screens ---------- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  $(id).classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+
+function startFromName(){
+  const val = $('nameInput').value.trim();
+  state = freshState();
+  state.name = val || 'MC';
+  buildCountryGrid();
+  showScreen('screen-country');
+}
+
+function buildCountryGrid(){
+  const grid = $('countryGrid');
+  grid.innerHTML = Object.keys(COUNTRIES).map(key=>{
+    const c = COUNTRIES[key];
+    return `<div class="choice-card" onclick="selectCountry('${key}')">
+      <span class="flag">${c.flag}</span>
+      <h3>${c.name}</h3>
+      <p>Выбери путь на сцене ${c.name}</p>
+    </div>`;
+  }).join('');
+}
+
+function selectCountry(key){
+  state.country = key;
+  const grid = $('styleGrid');
+  const styles = COUNTRIES[key].styles;
+  grid.innerHTML = Object.keys(styles).map(sk=>{
+    const st = styles[sk];
+    return `<div class="choice-card wide" onclick="selectStyle('${sk}')" style="border-color:${st.accent}33;">
+      <h3>${st.name}</h3>
+      <p>${st.desc}</p>
+      <div class="badges">
+        ${st.risky?'<span class="badge risk">⚠ высокий риск</span>':'<span class="badge">низкий риск</span>'}
+        <span class="badge pay">выхлоп x${st.payout.toFixed(2)}</span>
+        <span class="badge">скорость прокачки x${st.xp.toFixed(2)}</span>
+      </div>
+    </div>`;
+  }).join('');
+  showScreen('screen-style');
+}
+
+function selectStyle(key){
+  state.style = key;
+  const st = COUNTRIES[state.country].styles[key];
+  document.body.setAttribute('data-style', key);
+  document.documentElement.style.setProperty('--accent', st.accent);
+  document.documentElement.style.setProperty('--accent2', st.accent2);
+  save();
+  showScreen('screen-game');
+  switchTab('studio');
+}
+
+function applyTheme(){
+  if(!state || !state.country || !state.style) return;
+  const st = COUNTRIES[state.country].styles[state.style];
+  document.documentElement.style.setProperty('--accent', st.accent);
+  document.documentElement.style.setProperty('--accent2', st.accent2);
+  document.body.setAttribute('data-style', state.style);
+}
+
+/* ---------- render: statbar & tabs ---------- */
+function renderStatbar(){
+  const cur = CURRENCY[state.country] || '$';
+  $('statbar').innerHTML = `
+    <div class="stat-chip"><span class="ic">💰</span>${cur}${fmt(state.money)}</div>
+    <div class="stat-chip"><span class="ic">🎧</span>${fmt(state.fans)}</div>
+    <div class="stat-chip"><span class="ic">🏆</span>Ур.${state.level}</div>
+    <div class="stat-chip energy"><span class="ic">⚡</span>${Math.round(state.energy)}<div class="bar-mini"><i style="width:${clamp(state.energy/state.maxEnergy*100,0,100)}%"></i></div></div>
+    <div class="stat-chip health"><span class="ic">❤️</span>${Math.round(state.health)}<div class="bar-mini"><i style="width:${clamp(state.health,0,100)}%"></i></div></div>
+  `;
+}
+
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  renderStatbar();
+  const map = { studio:renderStudio, concerts:renderConcerts, collabs:renderCollabs, shop:renderShop, news:renderNews, profile:renderProfile };
+  (map[tab]||renderStudio)();
+}
+
+function renderGame(){ renderStatbar(); switchTab(currentTab); }
+
+function styleInfo(){ return COUNTRIES[state.country].styles[state.style]; }
+
+/* ----- STUDIO ----- */
+function renderStudio(){
+  const st = styleInfo();
+  const canWrite = state.energy>=35 && !state.dead;
+  const disc = state.tracks.slice(-6).reverse();
+  $('gameContent').innerHTML = `
+    <div class="section-title">🎙️ Студия — ${st.name}</div>
+    <div class="card">
+      <h4>Записать новый трек</h4>
+      <p>Придумай тему, поймай ритм в студии и выпусти трек. Стоимость: 35 ⚡ энергии.</p>
+      <button class="mini-btn" style="width:100%; margin-top:12px;" ${canWrite?'':'disabled'} onclick="openWriteModal()">${state.energy<35?'Недостаточно энергии':'Написать трек ▸'}</button>
+    </div>
+    <div class="card">
+      <h4>Уровень студии: ${STUDIOS[state.studioLevel].name}</h4>
+      <p>Бонус к качеству записи: +${STUDIOS[state.studioLevel].bonus}. Улучшить можно во вкладке «Прокачка».</p>
+    </div>
+    <div class="card">
+      <h4>Дискография</h4>
+      ${disc.length? disc.map(t=>`
+        <div class="track-item">
+          <div><b>${t.name}</b><br><small>${t.theme}${t.truth?' · правдивая история':''}</small><div class="qbar"><i style="width:${t.quality}%"></i></div></div>
+          <small>${t.quality}% кач.</small>
+        </div>`).join('') : '<p>Пока пусто. Запиши свой первый трек!</p>'}
+    </div>
+  `;
+}
+
+function trackName(theme){
+  const words1=['Тени','Огонь','Рассвет','Улицы','Правда','Эхо','Пульс','Свет','Дым','Крылья','Бетон','Звук'];
+  const words2=['района','ночи','мечты','боли','денег','свободы','игры','пути','сцены','стали','дождя'];
+  return `${choice(words1)} ${choice(words2)}`;
+}
+
+function openWriteModal(){
+  if(state.energy<35) return;
+  const st = styleInfo();
+  let selTheme = THEMES[0];
+  let truth = false;
+  const html = `
+    <div class="modal-title">Придумай трек</div>
+    <div class="theme-list" id="themeList">
+      ${THEMES.map((t,i)=>`<div class="theme-opt ${i===0?'selected':''}" data-t="${t}" onclick="pickTheme(this)">${t}</div>`).join('')}
+    </div>
+    ${st.risky?`<div class="toggle-row">
+      <p>Рассказать правду (реальные истории из жизни). Больше эмоций и фанатов, но выше риск.</p>
+      <div class="switch" id="truthSwitch" onclick="toggleTruth()"><i></i></div>
+    </div>`:''}
+    <button class="btn" onclick="beginWriting()">Начать запись ▸</button>
+    <button class="btn ghost" onclick="closeModal()">Отмена</button>
+  `;
+  openModal(html);
+}
+function pickTheme(el){
+  document.querySelectorAll('#themeList .theme-opt').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function toggleTruth(){ $('truthSwitch').classList.toggle('on'); }
+
+function beginWriting(){
+  const themeEl = document.querySelector('#themeList .theme-opt.selected');
+  const theme = themeEl ? themeEl.dataset.t : THEMES[0];
+  const truthEl = $('truthSwitch');
+  const truth = truthEl ? truthEl.classList.contains('on') : false;
+  startMinigame(theme, truth);
+}
+
+function startMinigame(theme, truth, round=1, scores=[]){
+  const totalRounds = 4;
+  const zoneWidth = clamp(26 - round*2, 12, 26);
+  const zoneLeft = randInt(10, 90-zoneWidth);
+  const speed = 1.2 + round*0.35;
+  const html = `
+    <div class="modal-title">🎧 Пиши текст — лови ритм!</div>
+    <div class="aim-wrap">
+      <div class="aim-round">Раунд ${round} / ${totalRounds}</div>
+      <div class="aim-track">
+        <div class="aim-zone" style="left:${zoneLeft}%; width:${zoneWidth}%;"></div>
+        <div class="aim-marker" id="aimMarker" style="left:0%;"></div>
+      </div>
+      <div class="aim-feedback" id="aimFeedback">&nbsp;</div>
+      <button class="btn" id="aimBtn" onclick="captureHit()">ЛОВИ РИТМ!</button>
+    </div>
+  `;
+  openModal(html, true);
+  let t0 = performance.now();
+  const marker = $('aimMarker');
+  function frame(now){
+    const t = (now - t0)/1000;
+    const pos = 50 + 46*Math.sin(t*speed);
+    if(marker) marker.style.left = pos+'%';
+    aimLoop = requestAnimationFrame(frame);
+  }
+  aimLoop = requestAnimationFrame(frame);
+
+  window._captureHit = function(){
+    const markerLeft = parseFloat(marker.style.left);
+    const zoneCenter = zoneLeft + zoneWidth/2;
+    const dist = Math.abs(markerLeft - zoneCenter);
+    let acc, msg;
+    if(dist < zoneWidth*0.25){ acc=95+Math.random()*5; msg='🔥 ОГОНЬ БАР!'; }
+    else if(dist < zoneWidth*0.6){ acc=75+Math.random()*15; msg='✅ Неплохой панч!'; }
+    else if(dist < zoneWidth*1.3){ acc=45+Math.random()*20; msg='😐 Средне...'; }
+    else { acc=10+Math.random()*25; msg='❌ Мимо ритма!'; }
+    scores.push(acc);
+    $('aimFeedback').textContent = msg;
+    cancelAnimationFrame(aimLoop);
+    $('aimBtn').disabled = true;
+    setTimeout(()=>{
+      if(round < totalRounds){
+        startMinigame(theme, truth, round+1, scores);
+      } else {
+        const avg = scores.reduce((a,b)=>a+b,0)/scores.length;
+        showRecording(avg, theme, truth);
+      }
+    }, 550);
+  };
+}
+function captureHit(){ if(window._captureHit) window._captureHit(); }
+
+function showRecording(accuracy, theme, truth){
+  const bars = Array.from({length:12}).map((_,i)=>`<div style="animation-delay:${(i*0.07).toFixed(2)}s"></div>`).join('');
+  const html = `
+    <div class="modal-title">Идёт запись...</div>
+    <div class="record-wrap">
+      <div class="mic-glow">🎙️</div>
+      <div class="eq-bars">${bars}</div>
+      <div class="rec-status" id="recStatus">Сведение вокала...</div>
+      <div class="prog-outer"><div class="prog-inner" id="progInner"></div></div>
+    </div>
+  `;
+  openModal(html, true);
+  const statuses = ['Накладываем биты...','Пишем дубль...','Сводим трек...','Мастеринг...','Почти готово...'];
+  let i=0;
+  const statusTimer = setInterval(()=>{ if($('recStatus')) $('recStatus').textContent = statuses[i%statuses.length]; i++; }, 500);
+  setTimeout(()=>{ const p=$('progInner'); if(p) p.style.width='100%'; }, 60);
+  setTimeout(()=>{ clearInterval(statusTimer); finalizeTrack(accuracy, theme, truth); }, 2700);
+}
+
+function finalizeTrack(accuracy, theme, truth){
+  const st = styleInfo();
+  const studioBonus = STUDIOS[state.studioLevel].bonus;
+  let quality = accuracy*0.55 + state.flow*4 + studioBonus + (truth?12:0) + rand(-5,5);
+  quality = Math.round(clamp(quality, 5, 100));
+
+  const levelFactor = 1 + state.level*0.04;
+  const fansGained = Math.round(quality*2.4*st.payout*(1+state.charisma*0.05)*levelFactor*rand(.85,1.15));
+  const moneyGained = Math.round(quality*1.6*st.payout*(1+state.business*0.07)*rand(.8,1.2));
+  const xpGained = Math.round(18 + quality*0.55*st.xp);
+  const respectGained = st.risky ? Math.round(quality*0.3 + (truth?9:0)) : Math.round(quality*0.12);
+
+  state.energy = clamp(state.energy-35, 0, state.maxEnergy);
+  state.money += moneyGained;
+  state.fans += fansGained;
+  state.respect += respectGained;
+  if(st.risky && truth) state.risk += (quality*0.12 + 6) * st.risk;
+  const leveled = addXp(xpGained);
+
+  state.tracks.push({ name:trackName(theme), theme, truth, quality, day:state.day });
+
+  save();
+
+  let incident = null;
+  if(st.risky && truth){ incident = rollIncident(st); }
+
+  checkMilestones();
+  checkRandomNews();
+  save();
+
+  if(incident && incident.type==='death'){
+    triggerDeath(incident.text);
+    return;
+  }
+
+  const html = `
+    <div class="modal-title">✅ Трек выпущен!</div>
+    <p style="color:var(--muted); font-size:13px;">«${state.tracks[state.tracks.length-1].name}» — качество ${quality}%${leveled?' · 🎉 Новый уровень!':''}</p>
+    <div class="result-stats">
+      <div class="result-stat"><b>+${fmt(fansGained)}</b><span>фанатов</span></div>
+      <div class="result-stat"><b>+${CURRENCY[state.country]}${fmt(moneyGained)}</b><span>заработано</span></div>
+      <div class="result-stat"><b>+${fmt(xpGained)}</b><span>опыта</span></div>
+      <div class="result-stat"><b>+${fmt(respectGained)}</b><span>репутации</span></div>
+    </div>
+    ${incident ? `<div class="card" style="border:1px solid var(--bad);"><h4>⚠️ Инцидент</h4><p>${incident.text}</p></div>` : ''}
+    <button class="btn" onclick="closeModal()">Отлично!</button>
+  `;
+  openModal(html);
+}
+
+/* ---------- risk / incidents ---------- */
+function rollIncident(st){
+  const chance = clamp((state.risk/320) * st.risk, 0, 0.32);
+  if(Math.random() > chance) return null;
+  let outcomes;
+  if(state.style==='sk'){
+    outcomes = [ ['arrest',.6], ['hospital',.3], ['death',.1] ];
+  } else {
+    outcomes = [ ['hospital',.5], ['arrest',.3], ['death',.2] ];
+  }
+  const roll = Math.random();
+  let acc=0, pick='hospital';
+  for(const [o,p] of outcomes){ acc+=p; if(roll<=acc){ pick=o; break; } }
+  if(pick==='death' && state.health>55) pick='hospital';
+
+  if(pick==='hospital'){
+    state.health = clamp(state.health-35, 5, 100);
+    const loss = Math.round(state.money*0.15);
+    state.money -= loss; state.energy=0;
+    addNews('🏥', 'Ты попал в больницу после уличной разборки. Пришлось потратиться на лечение.');
+    return { type:'hospital', text:`Ты серьёзно пострадал в стычке на районе. Потеряно здоровье и ${CURRENCY[state.country]}${fmt(loss)}.` };
+  }
+  if(pick==='arrest'){
+    const lossMoney = Math.round(state.money*0.25);
+    const lossFans = Math.round(state.fans*0.05);
+    state.money -= lossMoney; state.fans -= lossFans; state.energy=0; state.respect-=5;
+    addNews('🚔', 'Тебя задержали. Пришлось выкручиваться — потеряны деньги и часть аудитории.');
+    return { type:'arrest', text:`Тебя загребли менты после подозрительной движухи. -${CURRENCY[state.country]}${fmt(lossMoney)}, -${fmt(lossFans)} фанатов.` };
+  }
+  // death
+  state.dead = true;
+  return { type:'death', text:'Улица не прощает. Трагический финал истории.' };
+}
+
+function triggerDeath(reason){
+  state.deathReason = reason;
+  save();
+  $('goText').textContent = reason || 'Улица забрала ещё одну легенду...';
+  $('goStats').innerHTML = `
+    <div style="text-align:left;">
+      <p><b>${state.name}</b> — ${COUNTRIES[state.country].name}, ${styleInfo().name}</p>
+      <p>Достигнутый уровень: <b>${state.level}</b></p>
+      <p>Фанатов набрано: <b>${fmt(state.fans)}</b></p>
+      <p>Треков выпущено: <b>${state.tracks.length}</b></p>
+      <p>Заработано за карьеру: <b>${CURRENCY[state.country]}${fmt(state.money)}</b></p>
+    </div>
+  `;
+  closeModal(true);
+  showScreen('screen-gameover');
+}
+
+function restartGame(){
+  localStorage.removeItem('rapLifeSim');
+  state = null;
+  document.documentElement.style.setProperty('--accent', '#ff3b5c');
+  document.documentElement.style.setProperty('--accent2', '#ffb703');
+  document.body.setAttribute('data-style','');
+  $('nameInput').value='';
+  showScreen('screen-name');
+}
+
+/* ----- CONCERTS ----- */
+function renderConcerts(){
+  const st = styleInfo();
+  $('gameContent').innerHTML = `
+    <div class="section-title">🎤 Концерты</div>
+    ${VENUES.map(v=>{
+      const unlocked = state.fans >= v.fansReq;
+      const canPlay = unlocked && state.energy>=v.energy && !state.dead;
+      return `<div class="card venue-card">
+        <div class="info">
+          <h4>${v.name} ${unlocked?'':'🔒'}</h4>
+          <p>${unlocked ? `Стоимость: ${v.energy}⚡ · Доход ${CURRENCY[state.country]}${fmt(v.moneyMin)}–${fmt(v.moneyMax)}` : `Нужно фанатов: ${fmt(v.fansReq)}`}</p>
+        </div>
+        <button class="mini-btn" ${canPlay?'':'disabled'} onclick="openConcertModal('${v.id}')">Играть</button>
+      </div>`;
+    }).join('')}
+  `;
+}
+function openConcertModal(id){
+  const v = VENUES.find(x=>x.id===id);
+  const html = `
+    <div class="modal-title">${v.name}</div>
+    <p style="color:var(--muted); font-size:13px;">Потратишь ${v.energy}⚡ энергии. Ожидаемый доход: ${CURRENCY[state.country]}${fmt(v.moneyMin)}–${fmt(v.moneyMax)}, новых фанатов: ${fmt(v.fansMin)}–${fmt(v.fansMax)}.</p>
+    <button class="btn" onclick="playConcert('${id}')">Выступить ▸</button>
+    <button class="btn ghost" onclick="closeModal()">Отмена</button>
+  `;
+  openModal(html);
+}
+function playConcert(id){
+  const v = VENUES.find(x=>x.id===id);
+  const st = styleInfo();
+  const money = Math.round(rand(v.moneyMin, v.moneyMax) * (1+state.business*0.05));
+  const fans = Math.round(rand(v.fansMin, v.fansMax) * (1+state.charisma*0.06) * st.payout);
+  const xpGained = Math.round(15 + v.energy*0.4);
+  state.energy = clamp(state.energy-v.energy, 0, state.maxEnergy);
+  state.money += money; state.fans += fans; state.respect += Math.round(fans*0.02);
+  state.concertsPlayed++;
+  const leveled = addXp(xpGained);
+  if(st.risky) state.risk += 3*st.risk;
+
+  let incident = null;
+  if(st.risky) incident = rollIncident(st);
+
+  checkMilestones();
+  checkRandomNews();
+  save();
+
+  if(incident && incident.type==='death'){ triggerDeath(incident.text); return; }
+
+  const html = `
+    <div class="modal-title">🎤 Концерт отыгран!</div>
+    <div class="result-stats">
+      <div class="result-stat"><b>+${CURRENCY[state.country]}${fmt(money)}</b><span>заработано</span></div>
+      <div class="result-stat"><b>+${fmt(fans)}</b><span>фанатов</span></div>
+    </div>
+    ${leveled?'<p style="text-align:center; color:var(--accent2); font-weight:700;">🎉 Новый уровень!</p>':''}
+    ${incident?`<div class="card" style="border:1px solid var(--bad);"><h4>⚠️ Инцидент</h4><p>${incident.text}</p></div>`:''}
+    <button class="btn" onclick="closeModal()">Класс!</button>
+  `;
+  openModal(html);
+}
+
+/* ----- COLLABS ----- */
+function renderCollabs(){
+  const pool = NPC_POOL[state.country];
+  $('gameContent').innerHTML = `
+    <div class="section-title">🤝 Коллабы</div>
+    <div class="card"><p>Фит с другим артистом даёт больше фанатов и опыта, но может вызвать драму в прессе.</p></div>
+    ${pool.map((n,i)=>{
+      const cost = Math.round(200*state.level*(1+i*0.3));
+      const energyCost = 28;
+      const canDo = state.money>=cost && state.energy>=energyCost && !state.dead;
+      return `<div class="card npc-card">
+        <div class="info"><h4>${n}</h4><p>Цена: ${CURRENCY[state.country]}${fmt(cost)} · ${energyCost}⚡</p></div>
+        <button class="mini-btn" ${canDo?'':'disabled'} onclick="openCollabModal('${n}', ${cost}, ${energyCost})">Фит</button>
+      </div>`;
+    }).join('')}
+  `;
+}
+function openCollabModal(name, cost, energyCost){
+  const html = `
+    <div class="modal-title">Фит с ${name}</div>
+    <p style="color:var(--muted); font-size:13px;">Совместный трек прокачает твою аудиторию и репутацию. Стоимость: ${CURRENCY[state.country]}${fmt(cost)} и ${energyCost}⚡.</p>
+    <button class="btn" onclick="doCollab('${name}', ${cost}, ${energyCost})">Записать фит ▸</button>
+    <button class="btn ghost" onclick="closeModal()">Отмена</button>
+  `;
+  openModal(html);
+}
+function doCollab(name, cost, energyCost){
+  const st = styleInfo();
+  state.money -= cost;
+  state.energy = clamp(state.energy-energyCost, 0, state.maxEnergy);
+  const fansGained = Math.round(rand(80,400)*(1+state.charisma*0.06)*st.payout*(1+state.level*0.03));
+  const xpGained = Math.round(30+state.level*2);
+  state.fans += fansGained;
+  const leveled = addXp(xpGained);
+  let drama = null;
+  if(Math.random()<0.18){
+    drama = `Пресса раздула конфликт вокруг фита с ${name} — шума стало больше, но часть фанатов недовольна.`;
+    state.respect -= 3;
+    state.fans += Math.round(fansGained*0.2);
+    addNews('🗞️', drama);
+  }
+  checkMilestones(); checkRandomNews(); save();
+  const html = `
+    <div class="modal-title">🤝 Фит готов!</div>
+    <div class="result-stats">
+      <div class="result-stat"><b>+${fmt(fansGained)}</b><span>фанатов</span></div>
+      <div class="result-stat"><b>+${fmt(xpGained)}</b><span>опыта</span></div>
+    </div>
+    ${leveled?'<p style="text-align:center; color:var(--accent2); font-weight:700;">🎉 Новый уровень!</p>':''}
+    ${drama?`<div class="card"><h4>🗞️ Драма</h4><p>${drama}</p></div>`:''}
+    <button class="btn" onclick="closeModal()">Ок</button>
+  `;
+  openModal(html);
+}
+
+/* ----- SHOP / PROKACHKA ----- */
+function renderShop(){
+  $('gameContent').innerHTML = `
+    <div class="section-title">⚡ Прокачка</div>
+    <div class="card">
+      <h4>Очки навыков: <span class="pt-badge">${state.points}</span></h4>
+      <div class="shop-row"><div><b>Флоу</b> — качество треков<br><small style="color:var(--muted);">Уровень: ${state.flow}</small></div><button class="mini-btn" ${state.points>0?'':'disabled'} onclick="spendPoint('flow')">+1</button></div>
+      <div class="shop-row"><div><b>Харизма</b> — прирост фанатов<br><small style="color:var(--muted);">Уровень: ${state.charisma}</small></div><button class="mini-btn" ${state.points>0?'':'disabled'} onclick="spendPoint('charisma')">+1</button></div>
+      <div class="shop-row"><div><b>Бизнес</b> — доход с треков и концертов<br><small style="color:var(--muted);">Уровень: ${state.business}</small></div><button class="mini-btn" ${state.points>0?'':'disabled'} onclick="spendPoint('business')">+1</button></div>
+    </div>
+    <div class="card">
+      <h4>Студия</h4>
+      ${STUDIOS.map((s,i)=>{
+        const owned = i<=state.studioLevel;
+        const canBuy = !owned && state.money>=s.cost && i===state.studioLevel+1;
+        return `<div class="shop-row"><div><b>${s.name}</b><br><small style="color:var(--muted);">+${s.bonus} к качеству ${owned?'· куплено':''}</small></div>
+          ${owned?'<span class="badge">✔️</span>':`<button class="mini-btn" ${canBuy?'':'disabled'} onclick="buyStudio(${i})">${CURRENCY[state.country]}${fmt(s.cost)}</button>`}
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="card">
+      <h4>Восстановление</h4>
+      <div class="shop-row"><div><b>Энергетик</b><br><small style="color:var(--muted);">+40 энергии</small></div><button class="mini-btn" ${state.money>=100?'':'disabled'} onclick="buyEnergy()">${CURRENCY[state.country]}100</button></div>
+      <div class="shop-row"><div><b>Отдохнуть (день)</b><br><small style="color:var(--muted);">Полная энергия, +10 здоровья, снижает риск</small></div><button class="mini-btn alt" onclick="restDay()">Отдых</button></div>
+    </div>
+  `;
+}
+function spendPoint(kind){
+  if(state.points<=0) return;
+  state.points--; state[kind]++;
+  save(); renderShop(); renderStatbar();
+}
+function buyStudio(i){
+  const s = STUDIOS[i];
+  if(state.money<s.cost) return;
+  state.money -= s.cost; state.studioLevel = i;
+  save(); renderShop(); renderStatbar();
+}
+function buyEnergy(){
+  if(state.money<100) return;
+  state.money -= 100; state.energy = clamp(state.energy+40, 0, state.maxEnergy);
+  save(); renderShop(); renderStatbar();
+}
+function restDay(){
+  state.day++;
+  state.energy = state.maxEnergy;
+  state.health = clamp(state.health+10, 0, 100);
+  state.risk = clamp(state.risk-8, 0, 999);
+  save(); renderShop(); renderStatbar();
+}
+
+/* ----- NEWS ----- */
+function addNews(icon, text){
+  state.newsLog.push({ icon, text, day: state.day });
+  if(state.newsLog.length>40) state.newsLog.shift();
+}
+function checkMilestones(){
+  MILESTONES.forEach(m=>{
+    if(!state.milestonesDone.includes(m.id) && m.check(state)){
+      state.milestonesDone.push(m.id);
+      addNews(m.icon, m.text(state));
+    }
+  });
+}
+function checkRandomNews(){
+  NEWS_POOL.forEach((n,idx)=>{
+    if(n.country!=='any' && n.country!==state.country) return;
+    if(n.style!=='any' && n.style!==state.style) return;
+    if(n.minLevel && state.level<n.minLevel) return;
+    const key = n.id || ('news_'+idx);
+    if(n.once && state.newsShown.includes(key)) return;
+    if(Math.random() > n.chance) return;
+    state.newsShown.push(key);
+    if(n.effect) n.effect(state);
+    addNews(n.icon, n.text(state));
+  });
+}
+function renderNews(){
+  const items = state.newsLog.slice().reverse();
+  $('gameContent').innerHTML = `
+    <div class="section-title">📰 Новости и события</div>
+    <div class="card">
+      ${items.length? items.map(n=>`<div class="news-item"><div class="ic">${n.icon}</div><div><div class="txt">${n.text}</div><div class="day">День ${n.day}</div></div></div>`).join('') : '<p>Пока новостей нет — займись делом!</p>'}
+    </div>
+  `;
+}
+
+/* ----- PROFILE ----- */
+function renderProfile(){
+  const st = styleInfo();
+  const need = xpNeed(state.level);
+  $('gameContent').innerHTML = `
+    <div class="section-title">👤 Профиль</div>
+    <div class="card">
+      <h4>${state.name}</h4>
+      <p>${COUNTRIES[state.country].flag} ${COUNTRIES[state.country].name} · ${st.name}</p>
+      <div class="xp-wrap">
+        <small style="color:var(--muted);">Опыт: ${state.xp} / ${need}</small>
+        <div class="xp-bar-outer"><div class="xp-bar-inner" style="width:${clamp(state.xp/need*100,0,100)}%"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Статистика</h4>
+      <p>Фанатов: <b>${fmt(state.fans)}</b> · Репутация: <b>${fmt(state.respect)}</b></p>
+      <p>Флоу: <b>${state.flow}</b> · Харизма: <b>${state.charisma}</b> · Бизнес: <b>${state.business}</b></p>
+      <p>Треков выпущено: <b>${state.tracks.length}</b> · Концертов: <b>${state.concertsPlayed}</b></p>
+      <p>День карьеры: <b>${state.day}</b> ${st.risky?`· Уровень риска: <b>${Math.round(state.risk)}</b>`:''}</p>
+    </div>
+    <div class="card">
+      <h4>Достижения</h4>
+      ${MILESTONES.map(m=>`<p>${state.milestonesDone.includes(m.id)?'✅':'⬜'} ${m.text(state)}</p>`).join('')}
+    </div>
+    <button class="btn secondary" onclick="confirmReset()">Сбросить прогресс</button>
+  `;
+}
+function confirmReset(){
+  if(confirm('Точно начать жизнь заново? Весь прогресс будет удалён.')) restartGame();
+}
+
+/* ---------- modal system ---------- */
+function openModal(html, noOutsideClose){
+  $('modalBox').innerHTML = html;
+  $('overlay').classList.remove('hidden');
+  $('overlay').dataset.lock = noOutsideClose ? '1' : '0';
+}
+function closeModal(force){
+  if(aimLoop) cancelAnimationFrame(aimLoop);
+  $('overlay').classList.add('hidden');
+  $('modalBox').innerHTML='';
+  if(!force) renderGame();
+}
+document.addEventListener('click', e=>{
+  if(e.target.id==='overlay' && $('overlay').dataset.lock!=='1'){ closeModal(); }
+});
+
+/* ---------- anti-zoom on double tap ---------- */
+let lastTouchEnd = 0;
+document.addEventListener('touchend', function(e){
+  const now = Date.now();
+  if(now - lastTouchEnd <= 300){ e.preventDefault(); }
+  lastTouchEnd = now;
+}, { passive:false });
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+
+/* ---------- init ---------- */
+(function init(){
+  const loaded = load();
+  if(loaded && loaded.country && loaded.style){
+    state = loaded;
+    applyTheme();
+    if(state.dead){
+      $('goText').textContent = state.deathReason || 'Улица забрала ещё одну легенду...';
+      $('goStats').innerHTML = `
+        <div style="text-align:left;">
+          <p><b>${state.name}</b> — ${COUNTRIES[state.country].name}, ${styleInfo().name}</p>
+          <p>Достигнутый уровень: <b>${state.level}</b></p>
+          <p>Фанатов набрано: <b>${fmt(state.fans)}</b></p>
+          <p>Треков выпущено: <b>${state.tracks.length}</b></p>
+        </div>`;
+      showScreen('screen-gameover');
+    } else {
+      showScreen('screen-game');
+      switchTab(state.currentTab || 'studio');
+    }
+  } else {
+    showScreen('screen-name');
+  }
+})();
+</script>
+</body>
+</html>
